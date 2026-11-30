@@ -205,6 +205,26 @@ final class StatusBarController: NSObject {
 
         menu.addItem(.separator())
 
+        let dim = appState.standardDim
+        let manualDim = NSMenuItem(title: dim.canRestore ? "恢复内置屏幕" : "关闭内置屏幕",
+                                   action: dim.canToggle ? #selector(toggleInternalDisplay) : nil, keyEquivalent: "")
+        manualDim.target = self
+        manualDim.toolTip = "关闭内屏需要已点亮的外接显示器。"
+        if let shortcut = appState.displayHotKey.shortcut {
+            manualDim.toolTip = "全局快捷键 \(shortcut.title)"
+        }
+        menu.addItem(manualDim)
+
+        let autoDim = NSMenuItem(title: "接入外屏时自动关闭内置屏幕", action: #selector(toggleAutomaticDim), keyEquivalent: "")
+        autoDim.target = self
+        autoDim.state = dim.automatic ? .on : .off
+        autoDim.toolTip = "拔掉最后一块外接显示器时恢复内屏。"
+        menu.addItem(autoDim)
+        if let message = dim.errorMessage {
+            menu.addItem(NSMenuItem(title: message, action: nil, keyEquivalent: ""))
+        }
+
+        menu.addItem(.separator())
         let settingsItem = NSMenuItem(title: "打开设置...", action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
@@ -246,6 +266,14 @@ final class StatusBarController: NSObject {
 
     @objc private func toggleForceClosedLidWake() {
         appState.forceClosedLidWake.toggle()
+    }
+
+    @objc private func toggleInternalDisplay() {
+        appState.standardDim.toggle()
+    }
+
+    @objc private func toggleAutomaticDim() {
+        appState.standardDim.toggleAutomatic()
     }
 
     @objc private func openSettings() {

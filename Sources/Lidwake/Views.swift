@@ -93,6 +93,7 @@ struct GeneralSettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            BuiltInDisplaySettingsSection(dim: appState.standardDim, hotKey: appState.displayHotKey)
             MenuBarIconSettingsSection()
 
             Section("保护策略") {

@@ -62,6 +62,13 @@ final class AppState: ObservableObject {
     @Published private(set) var systemSleepOverridePhase: SystemSleepOverridePhase = .idle
     @Published private(set) var quickPaused: Bool
 
+    let standardDim = StandardDimController()
+    let displayHotKey = DisplayHotKey()
+    private static let displayCallback: CGDisplayReconfigurationCallBack = { _, flags, _ in
+        guard !flags.contains(.beginConfigurationFlag) else { return }
+        Task { @MainActor in AppState.shared.standardDim.displaysChanged() }
+    }
+
     private let assertions = PowerAssertionController()
     private let systemSleepOverride = SystemSleepOverrideController()
     private var timer: Timer?
@@ -117,12 +124,16 @@ final class AppState: ObservableObject {
         isRestoring = false
     }
 
-    func start() {
+    func start(afterCrash: Bool) {
         evaluateNow()
         observeSystemChanges()
+        CGDisplayRegisterReconfigurationCallback(Self.displayCallback, nil)
+        standardDim.start(afterCrash: afterCrash)
+        displayHotKey.start { [weak self] in self?.standardDim.toggle() }
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.evaluateNow()
+                self?.standardDim.reconcile()
             }
         }
 
@@ -133,6 +144,8 @@ final class AppState: ObservableObject {
 
     func shutdown() {
         timer?.invalidate()
+        displayHotKey.stop()
+        CGDisplayRemoveReconfigurationCallback(Self.displayCallback, nil)
         cancellables.removeAll()
         sleepOverrideTask?.cancel()
         sleepOverrideTask = nil
@@ -567,6 +580,7 @@ final class AppState: ObservableObject {
             MainQueueNotificationPublisher.publisher(center: workspaceCenter, name: name)
                 .sink { [weak self] _ in
                     Task { @MainActor in
+                        self?.standardDim.displaysChanged(afterWake: true)
                         self?.evaluateNow(
                             allowSystemSleepPrompt: false,
                             forceSystemSleepSync: true

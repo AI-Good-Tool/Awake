@@ -42,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let appState = AppState.shared
         statusBarController = StatusBarController(appState: appState)
-        appState.start()
+        appState.start(afterCrash: recoveredFromUnexpectedExit || CommandLine.arguments.contains(AppSupervisor.recoveredLaunchArgument))
         didStartPrimaryInstance = true
         if recoveredFromUnexpectedExit {
             appState.openSettings()
@@ -95,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         recoveryReadinessTask = nil
         supervisorHeartbeatTimer?.invalidate()
         supervisorHeartbeatTimer = nil
+        AppState.shared.standardDim.shutdown()
         supervisor.stop()
         AppState.shared.shutdown()
         CrashDiagnostics.shared.markCleanExit()

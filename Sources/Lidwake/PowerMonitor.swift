@@ -35,7 +35,7 @@ enum PowerMonitor {
         return (percent, charging, isOnAC)
     }
 
-    private static func isLidClosed() -> Bool {
+    static func isLidClosed() -> Bool {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
         guard service != 0 else { return false }
         defer { IOObjectRelease(service) }

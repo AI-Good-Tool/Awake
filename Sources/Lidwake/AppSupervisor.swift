@@ -76,7 +76,7 @@ final class AppSupervisorController {
             try? heartbeatHandle?.write(contentsOf: Data([AppSupervisor.shutdownByte]))
         }
         try? heartbeatHandle?.close()
-        if let process, process.isRunning {
+        if let process, process.isRunning, !DimRecovery().isPending {
             waitForExit(process, timeout: 1)
             if process.isRunning {
                 process.terminate()
@@ -161,6 +161,7 @@ enum AppSupervisor {
         }
 
         let state = waitForParent(parentPID)
+        defer { DimRecovery().finishPendingAfterExit(of: parentPID, hardware: MacStandardDimHardware()) }
         if state == .cleanShutdown || SupervisorRecoveryJournal.isStopped(
             parentPID: parentPID,
             supervisorProcessID: supervisorProcessID
@@ -179,6 +180,7 @@ enum AppSupervisor {
             AppLog.write("app supervisor detected an unexpected parent exit: \(parentPID)")
         }
 
+        DimRecovery().restoreAfterExit(of: parentPID, hardware: MacStandardDimHardware())
         switch RecoveryCoordinator.acquire() {
         case .acquired(let recoveryLock):
             performCoordinatedRecovery(
